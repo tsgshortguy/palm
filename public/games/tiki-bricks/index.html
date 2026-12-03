@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiki Bricks</title><link rel="stylesheet" href="/games/common.css"></head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><div><small>Score</small><span id="score">0</span></div><div style="text-align:center"><small>Level</small><span id="lvl">1</span></div><div style="text-align:right"><small>Lives</small><span id="lives">3</span></div></div>
+<div class="overlay" id="ov"></div>
+<script type="module">
+import { best, fitCanvas, loop, overlay } from "/games/common.js";
+const canvas = document.getElementById("c"), ov = document.getElementById("ov");
+let W, H, bg;
+const COLS = 11, ROWS = 7;
+let bricks = [], paddle, balls, score, lives, level, state = "menu", stuck, keys = {};
+let bw, bh, bx0, by0;
+const ctx = fitCanvas(canvas, (w, h) => { W = w; H = h; bg = null; layout(); });
+const LEVELS = [
+  (c, r) => r >= 1 ? (r === 1 ? 2 : 1) : 0,
+  (c, r) => (c + r) % 2 === 0 ? (r < 2 ? 2 : 1) : 0,
+  (c, r) => Math.abs(c - 5) <= r ? (r === 0 ? 2 : 1) : 0,
+  (c, r) => (c % 3 === 1) ? 0 : (r % 3 === 0 ? 2 : 1),
+  (c, r) => (r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1) ? 2 : ((c + r) % 3 === 0 ? 1 : 0),
+];
+let hiscore = best("tiki-bricks");
+function layout() {
+  bw = Math.min(80, (W - 40) / COLS); bh = Math.max(16, bw * 0.38); bx0 = (W - bw * COLS) / 2; by0 = 70;
+  if (paddle) { paddle.y = H - 46; paddle.w = Math.max(80, Math.min(140, W * 0.14)); }
+}
+function buildLevel() {
+  const f = LEVELS[(level - 1) % LEVELS.length], boost = Math.floor((level - 1) / LEVELS.length);
+  bricks = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const hp = f(c, r);
+    if (hp) bricks.push({ c, r, hp: Math.min(3, hp + boost), max: Math.min(3, hp + boost) });
+  }
+}
+function newBall() { stuck = true; balls = [{ x: paddle.x, y: paddle.y - 12, vx: 0, vy: 0, r: 7 }]; }
+function reset() {
+  score = 0; lives = 3; level = 1;
+  paddle = { x: W / 2, y: H - 46, w: Math.max(80, Math.min(140, W * 0.14)), h: 12 };
+  buildLevel(); newBall();
+}
+function launch() {
+  if (state !== "play" || !stuck) return;
+  stuck = false;
+  const sp = Math.min(H * 0.75, 380 + level * 25), a = -Math.PI / 2 + (Math.random() - 0.5) * 0.6;
+  balls[0].vx = Math.cos(a) * sp; balls[0].vy = Math.sin(a) * sp;
+}
+const BCOL = { 1: ["#ffd166", "#e8a93a"], 2: ["#ff6a5c", "#c94a42"], 3: ["#b05cff", "#7d3ccc"] };
+function update(dt) {
+  if (state !== "play") return;
+  const pv = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+  paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x + pv * W * 0.9 * dt));
+  for (const b of balls) {
+    if (stuck) { b.x = paddle.x; b.y = paddle.y - b.r - 2; continue; }
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+    if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+    if (b.y < 50 + b.r) { b.y = 50 + b.r; b.vy = Math.abs(b.vy); }
+    // paddle: bounce angle depends on where it hits
+    if (b.vy > 0 && b.y + b.r > paddle.y && b.y < paddle.y + paddle.h && Math.abs(b.x - paddle.x) < paddle.w / 2 + b.r) {
+      const sp = Math.hypot(b.vx, b.vy) * 1.01, off = (b.x - paddle.x) / (paddle.w / 2), a = -Math.PI / 2 + off * 1.05;
+      b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.y = paddle.y - b.r;
+    }
+    for (const k of bricks) {
+      const x = bx0 + k.c * bw, y = by0 + k.r * bh;
+      if (b.x + b.r < x || b.x - b.r > x + bw || b.y + b.r < y || b.y - b.r > y + bh) continue;
+      const ox = Math.min(b.x + b.r - x, x + bw - (b.x - b.r)), oy = Math.min(b.y + b.r - y, y + bh - (b.y - b.r));
+      if (ox < oy) b.vx = b.x < x + bw / 2 ? -Math.abs(b.vx) : Math.abs(b.vx);
+      else b.vy = b.y < y + bh / 2 ? -Math.abs(b.vy) : Math.abs(b.vy);
+      k.hp--; score += 10;
+      break;
+    }
+  }
+  bricks = bricks.filter((k) => k.hp > 0);
+  balls = balls.filter((b) => b.y < H + 20);
+  if (!balls.length) {
+    lives--;
+    if (lives <= 0) return gameOver();
+    newBall();
+  }
+  if (!bricks.length) { level++; score += 100; buildLevel(); newBall(); }
+}
+function gameOver() {
+  state = "over";
+  const isBest = score > hiscore; hiscore = best("tiki-bricks", score);
+  overlay(ov, `<h1>Game over</h1><div class="big">${score}</div><p>Reached level ${level} · ${isBest ? "New best! 🔥" : "Best: " + hiscore}</p>`, start);
+}
+function start() { reset(); state = "play"; }
+function draw() {
+  if (!bg) {
+    bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1c0c3a"); bg.addColorStop(1, "#4a1d5e");
+  }
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (const k of bricks) {
+    const x = bx0 + k.c * bw, y = by0 + k.r * bh, [c1, c2] = BCOL[k.hp];
+    ctx.fillStyle = c2; ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    ctx.fillStyle = c1; ctx.fillRect(x + 2, y + 2, bw - 4, bh - 8);
+    // little tiki face
+    ctx.fillStyle = "#00000055";
+    ctx.fillRect(x + bw * 0.3, y + bh * 0.3, bw * 0.1, bh * 0.18); ctx.fillRect(x + bw * 0.6, y + bh * 0.3, bw * 0.1, bh * 0.18);
+    ctx.fillRect(x + bw * 0.35, y + bh * 0.62, bw * 0.3, bh * 0.1);
+  }
+  const p = paddle;
+  ctx.fillStyle = "#ffb35c"; ctx.beginPath(); ctx.ellipse(p.x, p.y + p.h / 2, p.w / 2, p.h / 2, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ff4f81"; ctx.fillRect(p.x - p.w * 0.35, p.y + p.h / 2 - 1.5, p.w * 0.7, 3);
+  for (const b of balls) {
+    const g = ctx.createRadialGradient(b.x - 2, b.y - 2, 1, b.x, b.y, b.r + 4);
+    g.addColorStop(0, "#fff8d0"); g.addColorStop(0.5, "#ffb35c"); g.addColorStop(1, "#ff4f8100");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 4, 0, 7); ctx.fill();
+  }
+  if (state === "play" && stuck) { ctx.fillStyle = "#ffffffaa"; ctx.font = "600 15px system-ui"; ctx.textAlign = "center"; ctx.fillText("Click or press Space to launch", W / 2, H * 0.62); }
+  document.getElementById("score").textContent = score;
+  document.getElementById("lvl").textContent = level;
+  document.getElementById("lives").textContent = "🔥".repeat(Math.max(0, lives));
+}
+addEventListener("keydown", (e) => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key === " ") { e.preventDefault(); launch(); } });
+addEventListener("keyup", (e) => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+canvas.addEventListener("pointermove", (e) => { if (paddle) paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, e.clientX)); });
+canvas.addEventListener("pointerdown", (e) => { if (paddle) paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, e.clientX)); launch(); });
+reset(); layout();
+overlay(ov, `<h1>Tiki Bricks</h1><p>Bounce the fireball off your surfboard and smash every tiki brick. Red and purple ones take extra hits.</p><p class="keys">Mouse, touch or ← → to move · click or Space to launch</p>`, start);
+loop(update, draw);
+</script></body></html>

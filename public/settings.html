@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings</title>
+<link rel="stylesheet" href="/assets/palm.css"><link rel="stylesheet" href="/assets/pages.css">
+<script>if(localStorage.getItem("palm:lite")==="1")document.documentElement.classList.add("lite")</script>
+<style>
+.wrap{max-width:680px}
+.set{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:18px 0;border-bottom:1px solid var(--line)}
+.set p{margin:2px 0 0;color:var(--muted);font-size:13px}
+select{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:.5em .8em}
+.switch{appearance:none;width:46px;height:26px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+.switch:checked{background:var(--coral)}.switch:checked::after{left:23px}
+</style></head><body><div class="wrap">
+  <h1>Settings</h1>
+  <div class="set"><div><b>Search engine</b><p>Used when you type words instead of a web address.</p></div>
+    <select id="engine"><option value="duckduckgo">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option><option value="brave">Brave Search</option></select></div>
+  <div class="set"><div><b>Lite mode</b><p>Turns off animations and effects. Best for older or slower computers. Palm switches this on by itself on very low-end machines.</p></div>
+    <input type="checkbox" class="switch" id="lite"></div>
+  <div class="set"><div><b>Reset the proxy</b><p>Fixes most "page won't load" problems by restarting Palm's proxy worker.</p></div>
+    <button class="btn" id="reset">Reset</button></div>
+  <div class="set"><div><b>Clear game saves</b><p>Deletes high scores and Coconut Empire progress on this computer.</p></div>
+    <button class="btn" id="wipe">Clear</button></div>
+  <h2>Shortcuts</h2>
+  <p style="color:var(--muted)">Alt+T new tab · Alt+W close tab · Alt+L focus address bar · Alt+1–9 switch tabs · middle-click a tab to close it</p>
+</div>
+<script>
+const palm = parent.palm;
+const engine = document.getElementById("engine"), lite = document.getElementById("lite");
+engine.value = localStorage.getItem("palm:engine") || "duckduckgo";
+lite.checked = localStorage.getItem("palm:lite") === "1";
+engine.onchange = () => { localStorage.setItem("palm:engine", engine.value); palm.toast("Search engine saved"); };
+lite.onchange = () => { palm.setLite(lite.checked); document.documentElement.classList.toggle("lite", lite.checked); palm.toast(lite.checked ? "Lite mode on" : "Lite mode off"); };
+document.getElementById("reset").onclick = async () => {
+  for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  parent.location.reload();
+};
+document.getElementById("wipe").onclick = () => {
+  Object.keys(localStorage).filter(k => k.startsWith("palm:game:")).forEach(k => localStorage.removeItem(k));
+  palm.toast("Game saves cleared");
+};
+</script></body></html>

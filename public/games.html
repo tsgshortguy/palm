@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Games</title>
+<link rel="stylesheet" href="/assets/palm.css"><link rel="stylesheet" href="/assets/pages.css">
+<script>if(localStorage.getItem("palm:lite")==="1")document.documentElement.classList.add("lite")</script>
+<style>.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.top h1{margin:0;font-size:34px;flex:1}.top .field{max-width:300px}</style>
+</head><body><div class="wrap">
+  <div class="top"><h1><span class="wordmark">Palm</span> Arcade</h1><input class="field" id="f" placeholder="Filter games" spellcheck="false"></div>
+  <p style="color:var(--muted)">Original games made for Palm. They run offline in the tab, save your progress in this browser, and stay smooth on older computers.</p>
+  <div class="grid" id="grid"></div>
+</div>
+<script type="module">
+import { GAMES, card } from "/assets/games.js";
+const grid = document.getElementById("grid");
+const draw = (q = "") => grid.innerHTML = GAMES.filter(g => (g.name + g.genre + g.blurb).toLowerCase().includes(q.toLowerCase())).map(card).join("") || "<p>No games match.</p>";
+draw();
+document.getElementById("f").oninput = (e) => draw(e.target.value);
+grid.onclick = (e) => { const b = e.target.closest(".game"); if (b) parent.palm.openGame(b.dataset.id); };
+</script></body></html>

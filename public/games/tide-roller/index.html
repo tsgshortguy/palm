@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tide Roller</title><link rel="stylesheet" href="/games/common.css"></head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><div><small>Distance</small><span id="score">0</span></div><div style="text-align:right"><small>Best</small><span id="best">0</span></div></div>
+<div class="overlay" id="ov"></div>
+<script type="module">
+import { lite, best, fitCanvas, loop, overlay } from "/games/common.js";
+const canvas = document.getElementById("c");
+let W = 0, H = 0, sky = null, ground = null;
+const ctx = fitCanvas(canvas, (w, h) => { W = w; H = h; sky = null; });
+const CAMD = 4, CAMY = 2.5, COLS = 5, VIEW = lite ? 30 : 46, R = 0.33, G = 24;
+
+// ---------- track generation ----------
+let rows, safe, chunk, chunkLeft;
+function rng(a, b) { return a + Math.random() * (b - a); }
+function genRow(i) {
+  const floor = [1, 1, 1, 1, 1], block = [0, 0, 0, 0, 0];
+  const d = Math.min(1, i / 700);
+  if (i > 24) {
+    if (chunkLeft-- <= 0) {
+      const types = ["blocks", "holes", "narrow", "gap", "blocks", "holes", "zig"];
+      chunk = types[Math.floor(Math.random() * types.length)];
+      chunkLeft = 9 + Math.floor(Math.random() * 6);
+      if (chunk === "gap") chunkLeft = 8;
+    }
+    const prevSafe = safe;
+    if (i % 3 === 0) safe = Math.max(0, Math.min(4, safe + Math.floor(Math.random() * 3) - 1));
+    if (chunk === "zig" && i % 2 === 0) safe = Math.max(0, Math.min(4, safe + (Math.floor(i / 6) % 2 ? 1 : -1)));
+    for (let c = 0; c < COLS; c++) {
+      const near = c === safe || c === prevSafe;
+      if (chunk === "blocks" && !near && i % 2 === 0 && Math.random() < 0.18 + 0.3 * d) block[c] = 1;
+      if (chunk === "holes" && !near && Math.random() < 0.25 + 0.3 * d) floor[c] = 0;
+      if (chunk === "narrow" && Math.abs(c - safe) > (d > 0.5 ? 0 : 1) && !near) floor[c] = 0;
+      if (chunk === "zig" && !near) floor[c] = Math.random() < 0.3 ? 1 : 0;
+    }
+    if (chunk === "gap" && (chunkLeft === 4 || (d > 0.45 && chunkLeft === 3))) floor.fill(0);
+  }
+  return { floor, block };
+}
+function row(i) { while (rows.length <= i) rows.push(genRow(rows.length)); return rows[i]; }
+
+// ---------- state ----------
+let ball, cam, dist, state = "menu", hiscore = best("tide-roller"), keys = {}, touch = 0;
+function reset() {
+  rows = []; safe = 2; chunk = "blocks"; chunkLeft = 0;
+  ball = { x: 0, y: 0, z: 2, vx: 0, vy: 0, roll: 0, falling: false, speed: 9 };
+  cam = { x: 0 };
+  dist = 0;
+}
+reset();
+
+function update(dt) {
+  if (state !== "play") { ball.z += dt * 3; ball.roll += dt * 9; cam.x *= 0.98; return; }
+  const b = ball;
+  b.speed = Math.min(30, 9 + dist * 0.011);
+  const left = keys.ArrowLeft || keys.a || touch === -1, right = keys.ArrowRight || keys.d || touch === 1;
+  const maxV = 3.2 + b.speed * 0.13;
+  if (!b.falling) {
+    if (left) b.vx -= 30 * dt; if (right) b.vx += 30 * dt;
+    if (!left && !right) b.vx *= Math.pow(0.0008, dt);
+    b.vx = Math.max(-maxV, Math.min(maxV, b.vx));
+  }
+  b.x += b.vx * dt;
+  b.z += b.speed * dt;
+  b.roll += b.speed * dt / R;
+  dist = Math.floor(b.z - 2);
+  // vertical
+  b.vy -= G * dt; b.y += b.vy * dt;
+  const r = row(Math.floor(b.z)), col = Math.floor(b.x + 2.5);
+  const supported = !b.falling && col >= 0 && col < COLS && r.floor[col];
+  if (b.y <= 0) {
+    if (supported && b.y > -0.25) { b.y = 0; b.vy = 0; }
+    else if (b.y < -0.25) b.falling = true;
+  }
+  if (b.falling) b.vx *= 0.98;
+  // blocks
+  for (let k = -1; k <= 0; k++) {
+    const zi = Math.floor(b.z + k * 0.5), rr = row(Math.max(0, zi));
+    for (let c = 0; c < COLS; c++) if (rr.block[c]) {
+      const cx = c - 2;
+      if (Math.abs(b.x - cx) < 0.45 + R * 0.75 && b.z + R > zi + 0.12 && b.z - R < zi + 0.88 && b.y < 0.85) return crash();
+    }
+  }
+  if (b.y < -7) crash();
+  cam.x += (b.x * 0.55 - cam.x) * Math.min(1, dt * 6);
+}
+function jump() { if (state === "play" && ball.y === 0 && !ball.falling) ball.vy = 7.6; }
+function crash() {
+  state = "over";
+  const isBest = dist > hiscore;
+  hiscore = best("tide-roller", dist);
+  document.getElementById("best").textContent = hiscore;
+  overlay(ov, `<h1>Wiped out!</h1><div class="big">${dist}</div><p>${isBest ? "New best distance! 🌴" : "Best: " + hiscore}</p>`, start);
+}
+function start() { reset(); state = "play"; }
+
+// ---------- drawing ----------
+const HZ = () => H * 0.34, F = () => H * 0.95;
+function proj(x, y, z, camZ) {
+  const dz = z - camZ, f = F() / dz;
+  return [W / 2 + (x - cam.x) * f, HZ() + (CAMY - y) * f];
+}
+function buildSky() {
+  sky = document.createElement("canvas"); sky.width = Math.max(1, W); sky.height = Math.max(1, Math.ceil(HZ()) + 2);
+  const s = sky.getContext("2d"), h = sky.height;
+  const g = s.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#1c0c3a"); g.addColorStop(0.55, "#8a2a6e"); g.addColorStop(1, "#ff8a4c");
+  s.fillStyle = g; s.fillRect(0, 0, W, h);
+  const sr = Math.min(W, H) * 0.17, sg = s.createLinearGradient(0, h - sr, 0, h);
+  sg.addColorStop(0, "#fff1a8"); sg.addColorStop(1, "#ff6a3d");
+  s.fillStyle = sg; s.beginPath(); s.arc(W / 2, h, sr, Math.PI, 0); s.fill();
+  s.save(); s.beginPath(); s.arc(W / 2, h, sr, Math.PI, 0); s.clip();
+  s.fillStyle = "#ff8a4c";
+  for (let k = 1; k < 5; k++) s.fillRect(W / 2 - sr, h - sr * (k * 0.17), sr * 2, k * 1.8);
+  s.restore();
+  if (!lite) { s.fillStyle = "#ffe9c9"; for (let k = 0; k < 40; k++) s.fillRect(Math.random() * W, Math.random() * h * 0.5, 1.5, 1.5); }
+}
+function fogMix(c1, t) { // blend toward horizon color
+  const a = [110, 44, 104];
+  return `rgb(${c1[0] + (a[0] - c1[0]) * t | 0},${c1[1] + (a[1] - c1[1]) * t | 0},${c1[2] + (a[2] - c1[2]) * t | 0})`;
+}
+function quad(p) { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let k = 1; k < p.length; k++) ctx.lineTo(p[k][0], p[k][1]); ctx.closePath(); ctx.fill(); }
+const TA = [48, 26, 96], TB = [60, 32, 116], EDGE = [255, 79, 129], SIDE = [24, 12, 50], BLK = [255, 106, 92], BLKT = [255, 190, 120], BLKS = [190, 60, 80];
+
+function draw() {
+  if (!sky) buildSky();
+  ctx.drawImage(sky, 0, 0);
+  const hz = HZ();
+  if (!ground || ground.h !== H) { ground = ctx.createLinearGradient(0, hz, 0, H); ground.addColorStop(0, "#6e2c68"); ground.addColorStop(0.35, "#1a0a33"); ground.h = H; }
+  ctx.fillStyle = ground; ctx.fillRect(0, hz - 1, W, H - hz + 1);
+  const camZ = ball.z - CAMD, first = Math.max(0, Math.floor(camZ + 0.3)), last = Math.floor(camZ) + VIEW;
+  const tilt = state === "play" ? -ball.vx * 0.006 : 0;
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(tilt); ctx.translate(-W / 2, -H / 2);
+  for (let i = last; i >= first; i--) {
+    const r = row(i), z0 = Math.max(i, camZ + 0.3), z1 = i + 1;
+    if (z1 <= z0) continue;
+    const fog = Math.min(1, Math.max(0, (i - camZ - 6) / (VIEW - 6)));
+    for (let c = 0; c < COLS; c++) {
+      if (!r.floor[c]) continue;
+      const x0 = c - 2.5, x1 = x0 + 1;
+      // side walls (visible thickness)
+      if ((c === 0 || !r.floor[c - 1]) && cam.x < x0) { ctx.fillStyle = fogMix(SIDE, fog); quad([proj(x0, 0, z0, camZ), proj(x0, 0, z1, camZ), proj(x0, -0.6, z1, camZ), proj(x0, -0.6, z0, camZ)]); }
+      if ((c === COLS - 1 || !r.floor[c + 1]) && cam.x > x1) { ctx.fillStyle = fogMix(SIDE, fog); quad([proj(x1, 0, z0, camZ), proj(x1, 0, z1, camZ), proj(x1, -0.6, z1, camZ), proj(x1, -0.6, z0, camZ)]); }
+      // front face when the row in front is a gap
+      if (i > 0 && !row(i - 1).floor[c] && z0 === i) { ctx.fillStyle = fogMix(SIDE, fog); quad([proj(x0, 0, z0, camZ), proj(x1, 0, z0, camZ), proj(x1, -0.6, z0, camZ), proj(x0, -0.6, z0, camZ)]); }
+      ctx.fillStyle = fogMix((i + c) % 2 ? TA : TB, fog);
+      quad([proj(x0, 0, z0, camZ), proj(x1, 0, z0, camZ), proj(x1, 0, z1, camZ), proj(x0, 0, z1, camZ)]);
+      if (c === 0 || c === COLS - 1 || !r.floor[c - 1] || !r.floor[c + 1]) {
+        ctx.fillStyle = fogMix(EDGE, fog);
+        if (c === 0 || !r.floor[c - 1]) quad([proj(x0, 0, z0, camZ), proj(x0 + 0.06, 0, z0, camZ), proj(x0 + 0.06, 0, z1, camZ), proj(x0, 0, z1, camZ)]);
+        if (c === COLS - 1 || !r.floor[c + 1]) quad([proj(x1 - 0.06, 0, z0, camZ), proj(x1, 0, z0, camZ), proj(x1, 0, z1, camZ), proj(x1 - 0.06, 0, z1, camZ)]);
+      }
+    }
+    for (let c = 0; c < COLS; c++) {
+      if (!r.block[c]) continue;
+      const x0 = c - 2.45, x1 = c - 1.55, bz0 = i + 0.12, bz1 = i + 0.88, h = 0.85;
+      if (bz0 <= camZ + 0.3) continue;
+      ctx.fillStyle = fogMix(BLKS, fog);
+      if (cam.x < x0) quad([proj(x0, 0, bz0, camZ), proj(x0, 0, bz1, camZ), proj(x0, h, bz1, camZ), proj(x0, h, bz0, camZ)]);
+      if (cam.x > x1) quad([proj(x1, 0, bz0, camZ), proj(x1, 0, bz1, camZ), proj(x1, h, bz1, camZ), proj(x1, h, bz0, camZ)]);
+      ctx.fillStyle = fogMix(BLKT, fog); quad([proj(x0, h, bz0, camZ), proj(x1, h, bz0, camZ), proj(x1, h, bz1, camZ), proj(x0, h, bz1, camZ)]);
+      ctx.fillStyle = fogMix(BLK, fog); quad([proj(x0, 0, bz0, camZ), proj(x1, 0, bz0, camZ), proj(x1, h, bz0, camZ), proj(x0, h, bz0, camZ)]);
+    }
+    if (i === Math.floor(ball.z)) drawBall(camZ);
+  }
+  ctx.restore();
+  document.getElementById("score").textContent = dist;
+}
+function drawBall(camZ) {
+  const b = ball, [sx, sy] = proj(b.x, b.y + R, b.z, camZ), rad = R * F() / (b.z - camZ);
+  if (!b.falling) { // shadow
+    const [hx, hy] = proj(b.x, 0, b.z, camZ);
+    ctx.fillStyle = "#0000004d"; ctx.beginPath(); ctx.ellipse(hx, hy, rad * 0.95, rad * 0.3, 0, 0, 7); ctx.fill();
+  }
+  const g = ctx.createRadialGradient(sx - rad * 0.35, sy - rad * 0.4, rad * 0.1, sx, sy, rad);
+  g.addColorStop(0, "#fffbe0"); g.addColorStop(0.5, "#ffd166"); g.addColorStop(1, "#ff7a45");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 7); ctx.clip();
+  ctx.strokeStyle = "#ff4f81"; ctx.lineWidth = rad * 0.16;
+  for (let k = 0; k < 2; k++) {
+    const t = ((b.roll / Math.PI + k) % 2) - 1; // -1..1 band position
+    ctx.beginPath(); ctx.ellipse(sx, sy + t * rad, rad, rad * 0.35 * Math.sqrt(1 - t * t) + 0.5, 0, 0, 7); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------- input ----------
+const ov = document.getElementById("ov");
+addEventListener("keydown", (e) => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  keys[k] = true;
+  if (k === " " || k === "ArrowUp" || k === "w") { e.preventDefault(); jump(); }
+  if (k.startsWith("Arrow")) e.preventDefault();
+});
+addEventListener("keyup", (e) => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+canvas.addEventListener("pointerdown", (e) => {
+  const third = e.clientX / innerWidth;
+  if (third < 0.36) touch = -1; else if (third > 0.64) touch = 1; else jump();
+});
+addEventListener("pointerup", () => (touch = 0));
+addEventListener("blur", () => { keys = {}; touch = 0; });
+
+document.getElementById("best").textContent = hiscore;
+overlay(ov, `<h1>Tide Roller</h1><p>Roll down the endless sunset causeway. Don't fall off, don't hit the coral blocks. It gets faster.</p><p class="keys">← → or A D to steer · Space or ↑ to jump<br>Touch: left / right side to steer, middle to jump</p>`, start);
+loop(update, draw);
+</script></body></html>

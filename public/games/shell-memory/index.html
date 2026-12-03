@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Memory</title><link rel="stylesheet" href="/games/common.css">
+<style>
+body{background:linear-gradient(#0f3a4a,#0a2233);display:grid;place-items:center;touch-action:manipulation}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:min(480px,92vw,72vh);margin-top:40px}
+.cardx{aspect-ratio:3/4;perspective:600px;cursor:pointer;border:0;background:none;padding:0}
+.inner{position:relative;width:100%;height:100%;transition:transform .35s;transform-style:preserve-3d}
+.cardx.up .inner,.cardx.done .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:12px;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.back{background:linear-gradient(135deg,#1b6b7a,#2c9a8a);border:2px solid #7fe0d055}
+.back::after{content:"";width:40%;aspect-ratio:1;border-radius:50%;border:3px solid #7fe0d066}
+.front{background:#fff6e6;transform:rotateY(180deg);font-size:clamp(28px,7vw,48px)}
+.cardx.done .front{background:#ffe2a8}
+.lite .inner{transition:none}
+</style></head>
+<body>
+<div class="hud"><div><small>Moves</small><span id="moves">0</span></div><div style="text-align:center"><small>Time</small><span id="time">0s</span></div><div style="text-align:right"><small>Best</small><span id="best">–</span></div></div>
+<div class="board" id="board"></div>
+<div class="overlay" id="ov"></div>
+<script type="module">
+import { lite, overlay } from "/games/common.js";
+if (lite) document.documentElement.classList.add("lite");
+const SYMS = ["🐚", "🦀", "🐠", "🌺", "🥥", "🍍", "🐢", "🌴"];
+const KEY = "palm:game:shell-memory:best";
+const board = document.getElementById("board"), ov = document.getElementById("ov");
+let open = [], moves = 0, found = 0, t0 = 0, timer, lock = false;
+const showBest = () => (document.getElementById("best").textContent = localStorage.getItem(KEY) || "–");
+function deal() {
+  const deck = [...SYMS, ...SYMS].sort(() => Math.random() - 0.5);
+  board.innerHTML = deck.map((s) => `<button class="cardx" data-s="${s}" aria-label="Hidden shell"><div class="inner"><div class="face back"></div><div class="face front">${s}</div></div></button>`).join("");
+  open = []; moves = 0; found = 0; lock = false; t0 = Date.now();
+  document.getElementById("moves").textContent = 0;
+  clearInterval(timer); timer = setInterval(() => (document.getElementById("time").textContent = Math.floor((Date.now() - t0) / 1000) + "s"), 500);
+}
+board.addEventListener("click", (e) => {
+  const c = e.target.closest(".cardx");
+  if (!c || lock || c.classList.contains("up") || c.classList.contains("done")) return;
+  c.classList.add("up"); open.push(c);
+  if (open.length < 2) return;
+  moves++; document.getElementById("moves").textContent = moves;
+  const [a, b] = open;
+  if (a.dataset.s === b.dataset.s) {
+    a.classList.add("done"); b.classList.add("done"); open = []; found++;
+    if (found === SYMS.length) win();
+  } else {
+    lock = true;
+    setTimeout(() => { a.classList.remove("up"); b.classList.remove("up"); open = []; lock = false; }, 750);
+  }
+});
+function win() {
+  clearInterval(timer);
+  const secs = Math.floor((Date.now() - t0) / 1000), prev = Number(localStorage.getItem(KEY) || 0);
+  const isBest = !prev || moves < prev;
+  if (isBest) localStorage.setItem(KEY, moves);
+  showBest();
+  setTimeout(() => overlay(ov, `<h1>All matched!</h1><div class="big">${moves} moves</div><p>${secs} seconds · ${isBest ? "New best! 🐚" : "Best: " + prev + " moves"}</p>`, deal), 500);
+}
+showBest(); deal();
+overlay(ov, `<h1>Shell Memory</h1><p>Flip two shells at a time and find all 8 matching pairs in as few moves as you can.</p>`, deal);
+</script></body></html>

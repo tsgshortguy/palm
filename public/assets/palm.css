@@ -1,0 +1,20 @@
+/* Shared Palm look: dusk purple + sunset accents. Kept tiny and GPU-cheap for old PCs. */
+:root{
+  --bg:#150b2b; --bg2:#1f1140; --panel:#26164d; --line:#3a2470;
+  --text:#f6ecff; --muted:#b9a6d9; --sun:#ffb35c; --coral:#ff6a5c; --pink:#ff4f81; --gold:#ffd166;
+  --grad:linear-gradient(135deg,#ffd166,#ff7a45 45%,#ff4f81);
+  --radius:14px; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--sun)}
+button,input,select{font:inherit;color:inherit}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.55em 1em;cursor:pointer}
+.btn:hover{border-color:var(--sun)}
+.btn.primary{background:var(--grad);color:#2a0f2f;border:0;font-weight:700}
+.field{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:.8em 1.2em;outline:none;width:100%}
+.field:focus{border-color:var(--sun);box-shadow:0 0 0 3px #ffb35c33}
+.wordmark{font-weight:800;letter-spacing:-.02em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;box-shadow:none!important;backdrop-filter:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

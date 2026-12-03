@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palm</title>
+<meta name="description" content="Palm: a fast, lightweight web proxy with a built-in browser and game library.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#150b2b">
+<link rel="stylesheet" href="/assets/palm.css">
+<link rel="stylesheet" href="/assets/shell.css">
+<script>if(localStorage.getItem("palm:lite")==="1")document.documentElement.classList.add("lite")</script>
+</head>
+<body>
+<header class="chrome">
+  <div class="tabstrip">
+    <button class="brand" id="brand" title="Palm home"><img src="/assets/logo.svg" alt="" width="26" height="26"><span class="wordmark">Palm</span></button>
+    <div id="tabs" role="tablist"></div>
+    <button class="newtab" id="newtab" title="New tab (Alt+T)" aria-label="New tab">+</button>
+  </div>
+  <div class="toolbar">
+    <button class="ico" id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="ico" id="fwd" title="Forward" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="ico" id="reload" title="Reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/></svg></button>
+    <button class="ico" id="home" title="Home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg></button>
+    <form id="omni" autocomplete="off">
+      <span class="lock" id="lock"></span>
+      <input id="url" spellcheck="false" placeholder="Search or type a web address">
+    </form>
+    <button class="ico" id="games" title="Games" aria-label="Games"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="15.5" cy="11.5" r=".6"/><circle cx="17.5" cy="13.5" r=".6"/></svg></button>
+    <button class="ico" id="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></button>
+    <button class="ico" id="full" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div class="loadbar" id="loadbar"></div>
+</header>
+<main id="frames"></main>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="/assets/app.js"></script>
+</body>
+</html>

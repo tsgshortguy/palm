@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coconut Empire</title><link rel="stylesheet" href="/games/common.css">
+<style>
+html,body{overflow:auto;touch-action:manipulation}
+body{display:grid;grid-template-columns:1fr minmax(300px,400px);min-height:100%;background:linear-gradient(#2a1150,#7a2a66 55%,#ff8a4c)}
+.left{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;position:relative;overflow:hidden;min-height:100vh}
+.count{font-size:44px;font-weight:800;text-align:center;line-height:1.1;text-shadow:0 3px 0 #0005}
+.count small{display:block;font-size:15px;font-weight:600;color:#ffe2c4;margin-top:4px}
+#nut{margin:34px 0;width:min(260px,60vw);aspect-ratio:1;border:0;background:none;cursor:pointer;padding:0;transition:transform .08s;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 18px 30px #0007)}
+#nut:hover{transform:scale(1.04)}#nut:active{transform:scale(.94)}
+#nut svg{width:100%;height:100%}
+.pop{position:absolute;pointer-events:none;font-weight:800;font-size:22px;color:#fff1a8;text-shadow:0 2px 0 #0007;animation:rise .9s ease-out forwards}
+@keyframes rise{to{transform:translateY(-90px);opacity:0}}
+.stats{color:#ffe2c4;font-size:13px;text-align:center}
+.shop{background:#150b2bee;border-left:1px solid #3a2470;padding:16px;overflow-y:auto;max-height:100vh}
+.shop h2{margin:6px 0 10px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#b9a6d9}
+.ups{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;min-height:10px}
+.up{display:flex;align-items:center;gap:8px;padding:6px 9px;font-size:18px!important;border-radius:10px;background:#26164d;border:1px solid #3a2470;cursor:pointer;color:inherit;font:inherit;font-size:12px;text-align:left}
+.up b{display:block;font-size:12px}.up span{color:#ffd166}
+.item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin-bottom:6px;border-radius:12px;background:#1f1140;border:1px solid #3a2470;cursor:pointer;color:inherit;font:inherit;text-align:left}
+.item .ic{font-size:28px;width:40px;text-align:center}
+.item .nm{flex:1}.item .nm b{display:block}.item .nm small{color:#b9a6d9}
+.item .own{font-size:26px;font-weight:800;color:#ffffff33}
+.cost{color:#ffd166;font-weight:700}
+.item:not(.no):hover,.up:not(.no):hover{border-color:#ffb35c}
+.no{opacity:.45;cursor:default}
+.item.hidden{display:none}
+#gold{position:absolute;width:64px;height:64px;border:0;background:none;cursor:pointer;display:none;animation:gl 1.2s ease-in-out infinite alternate;padding:0}
+@keyframes gl{to{transform:scale(1.15) rotate(10deg)}}
+.buff{margin-top:10px;padding:6px 12px;border-radius:99px;background:#ffd16633;color:#fff1a8;font-weight:700;display:none}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#26164d;border:1px solid #3a2470;padding:10px 16px;border-radius:12px;z-index:9;display:none}
+@media (max-width:700px){body{grid-template-columns:1fr}.left{min-height:70vh}.shop{max-height:none;border-left:0}}
+</style></head>
+<body>
+<section class="left">
+  <div class="count"><span id="c">0</span> coconuts<small><span id="cps">0</span> per second</small></div>
+  <button id="nut" aria-label="Harvest a coconut"><svg viewBox="0 0 200 200">
+    <defs><radialGradient id="cg" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#a8683a"/><stop offset=".6" stop-color="#6b3a1f"/><stop offset="1" stop-color="#3e1f0e"/></radialGradient></defs>
+    <path d="M100 46c-18-22-40-22-54-12M100 46c18-22 40-22 54-12M100 46c-2-18 4-30 14-38" stroke="#2f7a3a" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <circle cx="100" cy="112" r="74" fill="url(#cg)"/>
+    <g stroke="#2a1208" stroke-width="2" opacity=".35" fill="none"><path d="M50 90q20 30 10 70"/><path d="M150 96q-14 30-6 62"/><path d="M80 52q-12 40 0 120"/><path d="M122 54q12 40 -2 118"/></g>
+    <circle cx="84" cy="98" r="9" fill="#2a1208"/><circle cx="116" cy="98" r="9" fill="#2a1208"/><circle cx="100" cy="124" r="9" fill="#2a1208"/>
+    <ellipse cx="74" cy="76" rx="18" ry="10" fill="#fff" opacity=".12" transform="rotate(-30 74 76)"/>
+  </svg></button>
+  <div class="stats" id="stats"></div>
+  <div class="buff" id="buff"></div>
+  <button id="gold" aria-label="Golden coconut"><svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#ffd166" stroke="#fff1a8" stroke-width="3"/><circle cx="26" cy="30" r="3.5" fill="#b8741a"/><circle cx="38" cy="30" r="3.5" fill="#b8741a"/><circle cx="32" cy="40" r="3.5" fill="#b8741a"/></svg></button>
+</section>
+<aside class="shop">
+  <h2>Upgrades</h2><div class="ups" id="ups"></div>
+  <h2>Build</h2><div id="items"></div>
+</aside>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { lite } from "/games/common.js";
+const KEY = "palm:game:coconut-empire:save";
+const $ = (id) => document.getElementById(id);
+const B = [
+  ["monkey", "Monkey Helper", "🐒", 15, 0.1, "Shakes trees when it remembers to."],
+  ["hut", "Beach Hut", "🛖", 100, 1, "A cozy base for coconut operations."],
+  ["raft", "Coconut Raft", "🛶", 1100, 8, "Fishes coconuts out of the lagoon."],
+  ["tiki", "Tiki Bar", "🍹", 12000, 47, "Sells drinks, pays in coconuts."],
+  ["grove", "Palm Grove", "🌴", 130000, 260, "Rows and rows of palms."],
+  ["factory", "Coconut Mill", "🏭", 1.4e6, 1400, "Industrial-grade cracking."],
+  ["port", "Cruise Port", "🚢", 2e7, 7800, "Tourists bring coconuts as souvenirs."],
+  ["volcano", "Volcano Lab", "🌋", 3.3e8, 44000, "Forges coconuts from pure lava."],
+  ["moon", "Moon Island", "🌙", 5.1e9, 260000, "Low gravity, huge harvests."],
+].map(([id, name, icon, base, cps, desc]) => ({ id, name, icon, base, cps, desc }));
+
+// Upgrades: click power tiers + 4 doubling tiers per building.
+const U = [];
+[[100, 1], [1500, 25], [25000, 100], [5e5, 300], [1e7, 800]].forEach(([cost, clicks], i) =>
+  U.push({ id: "arm" + i, name: ["Strong Arms", "Machete", "Coconut Sense", "Golden Glove", "Tidal Touch"][i], icon: "✊", cost, need: (s) => s.clicks >= clicks, desc: "Clicks are twice as strong" }));
+U.push({ id: "share", name: "Palm Bond", icon: "🤝", cost: 50000, need: (s) => totalOwned(s) >= 25, desc: "Each click also earns 1% of your per-second rate" });
+B.forEach((b) => [1, 10, 25, 50].forEach((n, t) =>
+  U.push({ id: b.id + t, name: `${b.name} ${["I", "II", "III", "IV"][t]}`, icon: b.icon, cost: b.base * [10, 50, 500, 5000][t], need: (s) => (s.owned[b.id] || 0) >= n, desc: `${b.name}s are twice as good`, b: b.id })));
+
+let s = { c: 0, total: 0, clicks: 0, owned: {}, ups: [], t: Date.now() };
+try { Object.assign(s, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+let frenzy = 0;
+const has = (id) => s.ups.includes(id);
+const totalOwned = (st) => Object.values(st.owned).reduce((a, b) => a + b, 0);
+const price = (b) => Math.ceil(b.base * Math.pow(1.15, s.owned[b.id] || 0));
+function bMult(b) { let m = 1; for (let t = 0; t < 4; t++) if (has(b.id + t)) m *= 2; return m; }
+function cps() { let v = 0; for (const b of B) v += (s.owned[b.id] || 0) * b.cps * bMult(b); return v * (frenzy > 0 ? 7 : 1); }
+function clickPower() { let p = 1; for (let i = 0; i < 5; i++) if (has("arm" + i)) p *= 2; return p + (has("share") ? cps() * 0.01 : 0); }
+const SUF = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc"];
+function fmt(n) {
+  if (n < 1000) return n < 100 && n % 1 ? n.toFixed(1) : Math.floor(n).toLocaleString();
+  const e = Math.min(SUF.length - 1, Math.floor(Math.log10(n) / 3));
+  return (n / Math.pow(1000, e)).toFixed(2).replace(/\.?0+$/, "") + SUF[e];
+}
+
+// Offline earnings: half speed, up to 8 hours.
+const away = Math.min(8 * 3600, (Date.now() - s.t) / 1000);
+if (away > 30 && cps() > 0) { const got = cps() * away * 0.5; s.c += got; s.total += got; toast(`While you were away your island made ${fmt(got)} coconuts 🥥`); }
+
+// ---------- UI ----------
+$("items").innerHTML = B.map((b) => `<button class="item" data-id="${b.id}"><span class="ic">${b.icon}</span><span class="nm"><b>${b.name}</b><small>${b.desc}</small><br><span class="cost"></span> · <small class="each"></small></span><span class="own"></span></button>`).join("");
+const itemEls = [...document.querySelectorAll(".item")];
+$("items").onclick = (e) => {
+  const el = e.target.closest(".item"); if (!el) return;
+  const b = B.find((x) => x.id === el.dataset.id), p = price(b);
+  if (s.c >= p) { s.c -= p; s.owned[b.id] = (s.owned[b.id] || 0) + 1; refresh(true); }
+};
+$("ups").onclick = (e) => {
+  const el = e.target.closest(".up"); if (!el) return;
+  const u = U.find((x) => x.id === el.dataset.id);
+  if (u && s.c >= u.cost && !has(u.id)) { s.c -= u.cost; s.ups.push(u.id); refresh(true); }
+};
+let pops = 0;
+$("nut").addEventListener("click", (e) => {
+  const p = clickPower(); s.c += p; s.total += p; s.clicks++;
+  if (!lite && pops < 14) {
+    pops++;
+    const el = document.createElement("div"); el.className = "pop"; el.textContent = "+" + fmt(p);
+    const r = document.querySelector(".left").getBoundingClientRect();
+    el.style.left = (e.clientX ? e.clientX - r.left - 10 : r.width / 2) + "px"; el.style.top = (e.clientY ? e.clientY - r.top - 30 : r.height / 2) + "px";
+    document.querySelector(".left").appendChild(el);
+    setTimeout(() => { el.remove(); pops--; }, 900);
+  }
+  refresh();
+});
+let shownUps = "";
+function refresh(full) {
+  $("c").textContent = fmt(s.c);
+  $("cps").textContent = fmt(cps());
+  $("stats").textContent = `${fmt(clickPower())} per click · ${fmt(s.total)} harvested all-time`;
+  let reveal = true;
+  for (const el of itemEls) {
+    const b = B.find((x) => x.id === el.dataset.id), p = price(b), own = s.owned[b.id] || 0;
+    el.classList.toggle("no", s.c < p);
+    el.classList.toggle("hidden", !reveal);
+    if (own === 0 && s.total < b.base * 0.6) reveal = false; // reveal the next locked item as a teaser
+    el.querySelector(".cost").textContent = "🥥 " + fmt(p);
+    el.querySelector(".each").textContent = `+${fmt(b.cps * bMult(b))}/s each`;
+    el.querySelector(".own").textContent = own || "";
+  }
+  const avail = U.filter((u) => !has(u.id) && u.need(s)).sort((a, b) => a.cost - b.cost).slice(0, 6);
+  const sig = avail.map((u) => u.id).join();
+  if (sig !== shownUps || full) {
+    shownUps = sig;
+    $("ups").innerHTML = avail.map((u) => `<button class="up" data-id="${u.id}" title="${u.desc}">${u.icon}<span><b>${u.name}</b><span>🥥 ${fmt(u.cost)}</span></span></button>`).join("") || '<small style="color:#b9a6d9">Keep harvesting to unlock upgrades.</small>';
+  }
+  for (const el of $("ups").querySelectorAll(".up")) el.classList.toggle("no", s.c < U.find((x) => x.id === el.dataset.id).cost);
+}
+function save() { s.t = Date.now(); localStorage.setItem(KEY, JSON.stringify(s)); }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), 4000); }
+
+// ---------- golden coconut ----------
+let goldTimer = 40 + Math.random() * 60, goldLife = 0;
+const gold = $("gold");
+gold.onclick = () => {
+  gold.style.display = "none"; goldLife = 0;
+  if (Math.random() < 0.5 && cps() > 0) { frenzy = 30; toast("Coconut frenzy! Everything makes 7x for 30 seconds 🌋"); }
+  else { const got = Math.max(13, Math.min(s.c * 0.1, cps() * 600)); s.c += got; s.total += got; toast(`Lucky find! +${fmt(got)} coconuts`); }
+};
+
+let last = performance.now(), tick = 0;
+setInterval(() => {
+  const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now;
+  const g = cps() * dt; s.c += g; s.total += g;
+  if (frenzy > 0) { frenzy -= dt; $("buff").style.display = "block"; $("buff").textContent = `Frenzy x7 · ${Math.ceil(frenzy)}s`; } else $("buff").style.display = "none";
+  goldTimer -= dt;
+  if (goldTimer <= 0) {
+    goldTimer = 60 + Math.random() * 120; goldLife = 12;
+    const r = document.querySelector(".left").getBoundingClientRect();
+    gold.style.left = 20 + Math.random() * (r.width - 100) + "px"; gold.style.top = 20 + Math.random() * (r.height - 100) + "px"; gold.style.display = "block";
+  }
+  if (goldLife > 0 && (goldLife -= dt) <= 0) gold.style.display = "none";
+  refresh();
+  if (++tick % 50 === 0) save();
+}, 100);
+addEventListener("pagehide", save);
+addEventListener("visibilitychange", () => document.hidden && save());
+refresh(true);
+</script></body></html>

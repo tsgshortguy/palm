@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gull Glide</title><link rel="stylesheet" href="/games/common.css"></head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><div><small>Score</small><span id="score">0</span></div><div style="text-align:right"><small>Best</small><span id="best">0</span></div></div>
+<div class="overlay" id="ov"></div>
+<script type="module">
+import { lite, best, fitCanvas, loop, overlay } from "/games/common.js";
+const canvas = document.getElementById("c"), ov = document.getElementById("ov");
+let W, H, bg = null;
+const ctx = fitCanvas(canvas, (w, h) => { W = w; H = h; bg = null; });
+let gull, trunks, score, state = "menu", t = 0, spawnX, scroll = 0, hiscore = best("gull-glide");
+const SEA = () => H * 0.86;
+
+function reset() {
+  gull = { x: W * 0.28, y: H * 0.45, vy: 0, flap: 0 };
+  trunks = []; score = 0; spawnX = W + 100;
+}
+reset();
+function flap() {
+  if (state !== "play") return;
+  gull.vy = -H * 0.62; gull.flap = 1;
+}
+function update(dt) {
+  t += dt;
+  const speed = Math.min(W * 0.42, 170 + score * 4) * (state === "over" ? 0 : 1);
+  scroll += speed * dt;
+  if (state === "menu") { gull.y = H * 0.45 + Math.sin(t * 3) * 12; gull.flap = (Math.sin(t * 10) + 1) / 2; return; }
+  if (state !== "play") return;
+  gull.vy += H * 1.9 * dt; gull.y += gull.vy * dt;
+  gull.flap = Math.max(0, gull.flap - dt * 3);
+  const tw = Math.max(54, W * 0.06), gap = Math.max(H * 0.23, H * 0.32 - score * H * 0.003);
+  spawnX -= speed * dt;
+  if (spawnX < W + tw) {
+    const top = H * 0.12 + Math.random() * (SEA() - gap - H * 0.2);
+    trunks.push({ x: spawnX, top, gap, w: tw, passed: false });
+    spawnX += Math.max(W * 0.38, 260);
+  }
+  const r = H * 0.028;
+  for (const p of trunks) {
+    p.x -= speed * dt;
+    if (!p.passed && p.x + p.w < gull.x) { p.passed = true; score++; }
+    if (gull.x + r > p.x && gull.x - r < p.x + p.w && (gull.y - r < p.top || gull.y + r > p.top + p.gap)) return die();
+  }
+  trunks = trunks.filter((p) => p.x > -p.w - 50);
+  if (gull.y + r > SEA() || gull.y < -H * 0.2) die();
+}
+function die() {
+  state = "over";
+  const isBest = score > hiscore; hiscore = best("gull-glide", score);
+  document.getElementById("best").textContent = hiscore;
+  setTimeout(() => overlay(ov, `<h1>Splash!</h1><div class="big">${score}</div><p>${isBest ? "New best! 🌴" : "Best: " + hiscore}</p>`, start), 350);
+}
+function start() { reset(); state = "play"; flap(); }
+
+function buildBg() {
+  bg = document.createElement("canvas"); bg.width = W; bg.height = H;
+  const b = bg.getContext("2d"), g = b.createLinearGradient(0, 0, 0, SEA());
+  g.addColorStop(0, "#22104a"); g.addColorStop(0.5, "#a3346c"); g.addColorStop(1, "#ffa35c");
+  b.fillStyle = g; b.fillRect(0, 0, W, H);
+  const sr = H * 0.16, sg = b.createLinearGradient(0, SEA() - sr, 0, SEA());
+  sg.addColorStop(0, "#fff1a8"); sg.addColorStop(1, "#ff6a3d");
+  b.fillStyle = sg; b.beginPath(); b.arc(W * 0.68, SEA(), sr, Math.PI, 0); b.fill();
+  if (!lite) { b.fillStyle = "#ffe9c955"; for (let k = 0; k < 30; k++) b.fillRect(Math.random() * W, Math.random() * H * 0.35, 1.5, 1.5); }
+}
+function islands(offset, y, h, color, seed) {
+  ctx.fillStyle = color;
+  const span = W * 1.2, x0 = -((offset) % span);
+  for (let rep = 0; rep < 2; rep++) for (let k = 0; k < 3; k++) {
+    const cx = x0 + rep * span + ((seed * (k + 1) * 97) % span), w = W * (0.12 + ((seed + k) % 3) * 0.05);
+    ctx.beginPath(); ctx.ellipse(cx, y, w, h, 0, Math.PI, 0); ctx.fill();
+  }
+}
+function drawTrunk(p) {
+  const x = p.x, w = p.w, bottomY = p.top + p.gap;
+  ctx.fillStyle = "#2a1446"; ctx.fillRect(x, 0, w, p.top); ctx.fillRect(x, bottomY, w, SEA() - bottomY);
+  ctx.fillStyle = "#3d1f62";
+  for (let y = p.top - 18; y > 0; y -= 22) ctx.fillRect(x + 4, y, w - 8, 5);
+  for (let y = bottomY + 18; y < SEA(); y += 22) ctx.fillRect(x + 4, y, w - 8, 5);
+  // fronds at the gap edges
+  ctx.fillStyle = "#1d6b4a";
+  for (const [ey, dir] of [[p.top, 1], [bottomY, -1]]) {
+    for (let k = -2; k <= 2; k++) {
+      ctx.beginPath(); ctx.moveTo(x + w / 2, ey);
+      ctx.quadraticCurveTo(x + w / 2 + k * w * 0.5, ey - dir * w * 0.5, x + w / 2 + k * w * 0.75, ey + dir * w * 0.12);
+      ctx.quadraticCurveTo(x + w / 2 + k * w * 0.3, ey - dir * w * 0.15, x + w / 2, ey); ctx.fill();
+    }
+  }
+}
+function drawGull() {
+  const { x, y } = gull, r = H * 0.028, tilt = Math.max(-0.5, Math.min(0.8, gull.vy / (H * 1.2)));
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+  ctx.fillStyle = "#f6f2ff"; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.35, r * 0.85, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffb35c"; ctx.beginPath(); ctx.moveTo(r * 1.2, -r * 0.1); ctx.lineTo(r * 2, r * 0.15); ctx.lineTo(r * 1.2, r * 0.35); ctx.fill();
+  ctx.fillStyle = "#1a0a2c"; ctx.beginPath(); ctx.arc(r * 0.7, -r * 0.25, r * 0.16, 0, 7); ctx.fill();
+  const wy = -r * (0.2 + gull.flap * 1.6);
+  ctx.fillStyle = "#d9d0f0"; ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.2); ctx.quadraticCurveTo(-r * 0.2, wy - r, r * 0.4, -r * 0.2); ctx.fill();
+  ctx.fillStyle = "#3a2a4f"; ctx.beginPath(); ctx.moveTo(-r * 1.3, 0); ctx.lineTo(-r * 1.9, -r * 0.3); ctx.lineTo(-r * 1.9, r * 0.3); ctx.fill();
+  ctx.restore();
+}
+function draw() {
+  if (!bg) buildBg();
+  ctx.drawImage(bg, 0, 0, W, H);
+  islands(scroll * 0.15, SEA(), H * 0.06, "#5a2466", 3);
+  islands(scroll * 0.3, SEA(), H * 0.035, "#3a1748", 7);
+  for (const p of trunks) drawTrunk(p);
+  ctx.fillStyle = "#2b1450"; ctx.fillRect(0, SEA(), W, H - SEA());
+  ctx.fillStyle = "#ff7a4580";
+  for (let k = 0; k < 6; k++) { const wx = ((k * 211 - scroll * 0.9) % (W + 200) + W + 200) % (W + 200) - 100; ctx.fillRect(wx, SEA() + 10 + k * 7 % 40, 60, 3); }
+  drawGull();
+  document.getElementById("score").textContent = score;
+}
+addEventListener("keydown", (e) => { if (e.key === " " || e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); flap(); } });
+canvas.addEventListener("pointerdown", flap);
+document.getElementById("best").textContent = hiscore;
+overlay(ov, `<h1>Gull Glide</h1><p>Flap through the gaps between the palm trunks. Don't touch the water.</p><p class="keys">Space, ↑ or click / tap to flap</p>`, start);
+loop(update, draw);
+</script></body></html>

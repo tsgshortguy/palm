@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Palm logo">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d1660"/>
+      <stop offset=".45" stop-color="#b8356f"/>
+      <stop offset=".72" stop-color="#ff7a45"/>
+      <stop offset="1" stop-color="#ffb35c"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1a8"/>
+      <stop offset=".55" stop-color="#ffc24a"/>
+      <stop offset="1" stop-color="#ff6a3d"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a2a7a"/>
+      <stop offset="1" stop-color="#1c0e38"/>
+    </linearGradient>
+    <mask id="stripes">
+      <rect width="200" height="200" fill="#fff"/>
+      <g class="bands" fill="#000">
+        <rect x="0" y="104" width="200" height="3"/>
+        <rect x="0" y="113" width="200" height="4"/>
+        <rect x="0" y="123" width="200" height="5"/>
+        <rect x="0" y="134" width="200" height="6"/>
+      </g>
+    </mask>
+    <clipPath id="round"><circle cx="100" cy="100" r="98"/></clipPath>
+  </defs>
+  <style>
+    .sun{animation:bob 6s ease-in-out infinite;transform-origin:100px 118px}
+    .glow{animation:pulse 4s ease-in-out infinite;transform-origin:100px 118px}
+    .bands{animation:slide 3s linear infinite}
+    .fronds{animation:sway 4.5s ease-in-out infinite;transform-origin:128px 70px}
+    .trunk{animation:lean 4.5s ease-in-out infinite;transform-origin:118px 200px}
+    .w1{animation:shimmer 3s ease-in-out infinite}
+    .w2{animation:shimmer 3s ease-in-out -1.5s infinite}
+    .birds{animation:fly 14s linear infinite}
+    .bird{animation:flap .6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+    @keyframes bob{50%{transform:translateY(3px)}}
+    @keyframes pulse{50%{transform:scale(1.08);opacity:.55}}
+    @keyframes slide{from{transform:translateY(0)}to{transform:translateY(10px)}}
+    @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+    @keyframes lean{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.8deg)}}
+    @keyframes shimmer{0%,100%{transform:translateX(-6px);opacity:.35}50%{transform:translateX(6px);opacity:.9}}
+    @keyframes fly{from{transform:translateX(-60px)}to{transform:translateX(230px)}}
+    @keyframes flap{to{transform:scaleY(.45)}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+  <g clip-path="url(#round)">
+    <rect width="200" height="200" fill="url(#sky)"/>
+    <!-- stars -->
+    <g fill="#ffe9c9" opacity=".7"><circle cx="30" cy="36" r="1.2"/><circle cx="62" cy="22" r="1"/><circle cx="160" cy="30" r="1.3"/><circle cx="178" cy="58" r=".9"/><circle cx="46" cy="60" r=".8"/></g>
+    <circle class="glow" cx="100" cy="118" r="62" fill="#ffb35c" opacity=".35"/>
+    <g class="sun"><circle cx="100" cy="118" r="46" fill="url(#sun)" mask="url(#stripes)"/></g>
+    <g class="birds" fill="none" stroke="#3a1748" stroke-width="2.2" stroke-linecap="round">
+      <path class="bird" d="M20 52q5-5 9 0q4-5 9 0"/>
+      <path class="bird" d="M42 64q4-4 7 0q3-4 7 0" stroke-width="1.8"/>
+    </g>
+    <rect y="140" width="200" height="60" fill="url(#sea)"/>
+    <rect class="w1" x="58" y="148" width="84" height="3" rx="1.5" fill="#ffb35c"/>
+    <rect class="w2" x="72" y="158" width="56" height="2.5" rx="1.25" fill="#ff7a45"/>
+    <rect class="w1" x="84" y="167" width="32" height="2" rx="1" fill="#ff7a45"/>
+    <!-- island -->
+    <path d="M60 200q40-36 120-20v20z" fill="#1a0a2c"/>
+    <!-- palm -->
+    <g class="trunk">
+      <path d="M112 196c-2-38 0-80 14-124l8 2c-12 42-14 82-12 122z" fill="#22103a"/>
+      <g stroke="#3b1d58" stroke-width="1.6" stroke-linecap="round" opacity=".9">
+        <path d="M114 180h8"/><path d="M114 160h8"/><path d="M115 140h8"/><path d="M117 120h8"/><path d="M120 100h8"/><path d="M124 84h7"/>
+      </g>
+      <g class="fronds" fill="#1d0d33">
+        <path d="M128 70c-18-14-42-14-58 2c18-4 34-2 58 4z"/>
+        <path d="M128 70c-14-22-34-30-52-24c18 2 34 10 50 28z"/>
+        <path d="M128 70c4-22 20-34 40-34c-16 6-28 18-36 38z"/>
+        <path d="M128 70c18-10 40-8 54 8c-18-4-34-2-52 0z"/>
+        <path d="M128 70c16 4 30 16 34 36c-10-14-22-22-36-28z"/>
+        <path d="M128 70c-12 6-24 20-26 38c8-16 18-26 30-32z"/>
+        <circle cx="126" cy="76" r="4" fill="#2c1446"/><circle cx="133" cy="77" r="3.6" fill="#2c1446"/>
+      </g>
+    </g>
+  </g>
+</svg>
